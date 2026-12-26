@@ -2,8 +2,7 @@ import pygame as pg
 from random import choice, randint
 import re
 from os.path import join
-
-from settings import TILE_SIZE, TOOLS, Z_LAYERS, RES, TREE_BIOMES
+from settings import TILE_SIZE, TOOLS, Z_LAYERS, RES
 from player import Player
 from mining import Mining
 from crafting import Crafting
@@ -56,7 +55,7 @@ class SpriteManager:
 
     def update_clouds(self):
         if not self.cloud_sprites:
-            surface_lvl = self.world_gen.height_map[self.player.rect.x // TILE_SIZE]
+            surface_lvl = int(self.world_gen.height_map[self.player.rect.x // TILE_SIZE]) # converting to an int to avoid an integer out of bounds error when moving the clouds up
             if self.player.rect.y // TILE_SIZE < surface_lvl:
                 imgs = self.assets.get_folder(join('..', 'graphics', 'weather', 'clouds')).files
                 start_x = self.player.rect.x + (RES[0] // 2)

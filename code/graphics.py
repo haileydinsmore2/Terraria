@@ -102,7 +102,6 @@ class TerrainGraphics:
 
         self.current_biome = proc_gen.current_biome # keeping a separate attribute to know when the player enters a new biome
         self.biome_x_offsets = {biome: proc_gen.biome_order[biome] * BIOME_WIDTH * TILE_SIZE for biome in proc_gen.biome_order}
-        self.elevation_data = self.get_elevation_data()
 
         #self.biome_transition = BiomeTransition(self, self.render_bg_images)
 
@@ -130,42 +129,32 @@ class TerrainGraphics:
             case 'underworld':
                 return 'magma'
 
-    def get_elevation_data(self):
-        elev_params = BIOMES[self.current_biome]['elevation']
-        top, bottom = elev_params['top'], elev_params['bottom']
-        elev_data = {
-            'range': (bottom - top) * TILE_SIZE,
-            'underground span': (MAP_SIZE[1] * TILE_SIZE) - (bottom * TILE_SIZE), # minimum number of tiles from the bottom of the map to the surface
-        }
-        elev_data['landscape base'] = (bottom * TILE_SIZE) - (elev_data['range'] // 2.5)
-        return elev_data
+    #def render_bg_images(self, bg_type):
+        #base_y = self.elevation_data['landscape base']
+        #images = list(self.assets.get_folder(join('..', 'graphics', 'backgrounds', self.proc_gen.current_biome, bg_type)).files.values())
+        #num_layers = len(images)
+        #x_offset = self.biome_x_offsets[self.proc_gen.current_biome]
+        #for i in range(num_layers):
+            #image = images[i]
+            #image_width, image_height = image.get_width(), image.get_height()
+            #num_images_x = ceil(RES[0] / image_width) + 2
 
-    def render_bg_images(self, bg_type):
-        base_y = self.elevation_data['landscape base']
-        images = list(self.assets.get_folder(join('..', 'graphics', 'backgrounds', self.proc_gen.current_biome, bg_type)).files.values())
-        num_layers = len(images)
-        x_offset = self.biome_x_offsets[self.proc_gen.current_biome]
-        for i in range(num_layers):
-            image = images[i]
-            image_width, image_height = image.get_width(), image.get_height()
-            num_images_x = ceil(RES[0] / image_width) + 2
-
-            if bg_type == 'landscape':
-                layer_index = num_layers - i - 1
-                layer_offset_y = ((image_height // 4) * layer_index) + image_height
-                parallax_factor = 1.0 if num_layers < 2 else (i + 1) / num_layers
-                scroll_x = self.cam.offset.x * parallax_factor
-                start_x = floor((scroll_x - x_offset) / image_width)
-                for x in range(start_x, start_x + num_images_x):
-                    self.screen.blit(image, ((x_offset + x * image_width) - scroll_x, base_y - layer_offset_y - self.cam.offset.y))  
-            else: # underground
-                start_x = floor((self.cam.offset.x - x_offset) / image_width)
-                dist_y = self.elevation_data['underground span']
-                layer_dist_y = ceil(dist_y / num_layers)
-                num_images_y = ceil(layer_dist_y / image_height)
-                for x in range(start_x, start_x + num_images_x):
-                    for y in range(num_images_y):
-                        self.screen.blit(image, (x_offset + (image_width * x), base_y + (image_height * y)) - self.cam.offset)
+            #if bg_type == 'landscape':
+                #layer_index = num_layers - i - 1
+                #layer_offset_y = ((image_height // 4) * layer_index) + image_height
+                #parallax_factor = 1.0 if num_layers < 2 else (i + 1) / num_layers
+                #scroll_x = self.cam.offset.x * parallax_factor
+                #start_x = floor((scroll_x - x_offset) / image_width)
+                #for x in range(start_x, start_x + num_images_x):
+                    #self.screen.blit(image, ((x_offset + x * image_width) - scroll_x, base_y - layer_offset_y - self.cam.offset.y))  
+            #else: # underground
+                #start_x = floor((self.cam.offset.x - x_offset) / image_width)
+                #dist_y = self.elevation_data['underground span']
+                #layer_dist_y = ceil(dist_y / num_layers)
+                #num_images_y = ceil(layer_dist_y / image_height)
+                #for x in range(start_x, start_x + num_images_x):
+                    #for y in range(num_images_y):
+                        #self.screen.blit(image, (x_offset + (image_width * x), base_y + (image_height * y)) - self.cam.offset)
     
     # in a separate method from render_tiles to render in front of the player
     def render_water(self):
@@ -190,7 +179,6 @@ class TerrainGraphics:
             #self.biome_transition.previous_biome = self.current_biome
             self.current_biome = self.proc_gen.current_biome
             #self.biome_transition.active = True
-            self.elevation_data = self.get_elevation_data()
             if not self.player.biomes_visited[self.current_biome]:
                 self.player.biomes_visited[self.current_biome] = True
                 if 'tree probs' in BIOMES[self.current_biome]:

@@ -1,9 +1,9 @@
 import numpy as np
-import noise
-from random import randint
+from noise import pnoise1, pnoise2
+from random import randint, choice
 from dataclasses import dataclass
-
 from settings import TILES, RAMPS, TILE_SIZE, MAP_SIZE, RES, BIOMES, BIOME_WIDTH, LIQUIDS
+from settings import *
 
 class WorldGen:
     def __init__(self, save_data):
@@ -14,84 +14,95 @@ class WorldGen:
         self.ramp_ids = {self.names_to_ids[k] for k in self.names_to_ids if 'ramp' in k}
         self.liquid_ids = {self.names_to_ids[k] for k in LIQUIDS}
 
-        self.biome_order, self.idxs_to_biomes = {}, {}
-        for i, biome in enumerate(BIOMES):
-            self.biome_order[biome] = i
-            self.idxs_to_biomes[i] = biome
-        self.current_biome = list(self.biome_order.keys())[len(BIOMES) // 2]
+        self.cursed_biome = choice(('corruption', 'crimson'))
+        self.biome_order = {'desert': 0, 'jungle': 1, 'forest': 2, 'snow': 3, self.cursed_biome: 4}
+        self.current_biome = 'forest'
 
-        self.seed = 1000 # TODO: add the option to enter a custom seed
-        self.tile_map = np.zeros(MAP_SIZE, dtype=int)
-        self.height_map = self.gen_height_map()
-        self.surface_lvls = np.array(self.height_map).astype(int)
+        self.tile_map = np.zeros(MAP_SIZE, dtype=np.uint8) 
+        self.seed = 1 # TODO: add the option to enter a custom seed
+        self.height_map = self.get_height_map()
 
-        self.cave_gen = CaveGen(self)
-
+        #self.cave_gen = CaveGen(self)
         self.place_tiles()
-
-        self.lake_gen = LakeGen(self)
-
+        #self.lake_gen = LakeGen(self)
         self.tree_gen = TreeGen(self)
 
-    def gen_height_map(self):
-        height_map = np.zeros(MAP_SIZE[0], dtype=np.float32)
-        lerp_range = BIOME_WIDTH // 5
-        idx_2nd_to_last = len(self.biome_order) - 2
-        for i, biome in self.idxs_to_biomes.items():
-            start = i * BIOME_WIDTH
-            end = min(start + BIOME_WIDTH, MAP_SIZE[0])
-            map_slice = np.arange(start, end)
-            elevs = self.get_biome_elevs(map_slice, biome)
-            next_biome_elevs = None
-            if i <= idx_2nd_to_last:
-                next_biome_elevs = self.get_biome_elevs(map_slice, self.idxs_to_biomes[i + 1])
-
-            for biome_x, world_x in enumerate(map_slice):
-                if biome_x < BIOME_WIDTH - lerp_range or next_biome_elevs is None: # outside the transition zone/edge of the world
-                    height_map[world_x] = elevs[biome_x]
+    def get_height_map(self):
+        height_map = np.empty(MAP_SIZE[0], dtype=np.float32)
+        for biome, i in self.biome_order.items():
+            start_x = i * BIOME_WIDTH
+            end_x = start_x + BIOME_WIDTH
+            for x in range(start_x, end_x):
+                if i > 0 and x - start_x <= NOISE_LERP_RANGE:
+                    height_map[x] = self.get_height(biome, x, list(self.biome_order)[i - 1], 1 - ((x - start_x) / NOISE_LERP_RANGE))
+                elif i < len(self.biome_order) - 1 and end_x - x <= NOISE_LERP_RANGE:
+                    height_map[x] = self.get_height(biome, x, list(self.biome_order)[i + 1], 1 - (abs(x - end_x) / NOISE_LERP_RANGE))
                 else:
-                    rel_pos = (biome_x - (BIOME_WIDTH - lerp_range)) / lerp_range # what % of the way x is to the end of the biome transition zone
-                    height_map[world_x] = ((1 - rel_pos) * elevs[biome_x]) + (rel_pos * next_biome_elevs[biome_x])   
-        return height_map
+                    height_map[x] = self.get_height(biome, x)
+        return np.rint(height_map)
 
-    def get_biome_elevs(self, map_slice, biome):
-        params = BIOMES[biome]['height map']
-        noise_array = np.array(
-            [noise.pnoise1(
-                x / params['scale'], 
-                params['octaves'], 
-                params['persistence'],
-                params['lacunarity'], 
-                base=self.seed
-            ) for x in map_slice], dtype=np.float32
-        )
-        params = BIOMES[biome]['elevation']
-        mid_lvl = (params['bottom'] - params['top']) / 2
-        return params['top'] + mid_lvl + (noise_array * mid_lvl)
-            
-    @staticmethod
-    def get_biome_tile(current_biome):
-        match current_biome:
-            case 'forest':
-                return 'dirt' if randint(0, 10) < 8 else 'stone'
-            case 'taiga':
-                return 'stone' if randint(0, 10) < 6 else 'dirt'
-            case 'desert':
-                return 'sand'
-            case 'highlands':
-                return 'stone' if randint(0, 10) < 7 else 'dirt'
-            case 'tundra':
-                return 'ice' if randint(0, 10) < 6 else 'dirt'
+    def get_height(self, biome, x, border_biome=None, lerp_t=None):
+        params = BIOMES[biome]['terrain noise'] 
+        if border_biome is None:
+            noise = (
+                pnoise1(
+                    x / params['scale'], 
+                    params['octaves'], 
+                    params['persistence'], 
+                    params['lacunarity'], 
+                    base=self.seed
+                ) + 1
+            ) / 2
+        else:
+            border_params = BIOMES[border_biome]['terrain noise']
+            noise = (
+                pnoise1(
+                    round(x / self.cos_lerp(params['scale'], border_params['scale'], lerp_t)), 
+                    round(self.cos_lerp(params['octaves'], border_params['octaves'], lerp_t)), 
+                    round(self.cos_lerp(params['persistence'], border_params['persistence'], lerp_t)), 
+                    round(self.cos_lerp(params['lacunarity'], border_params['lacunarity'], lerp_t)), 
+                    base=self.seed
+                ) + 1
+            ) / 2
+        return MIN_SURFACE_Y + ((MAX_SURFACE_Y - MIN_SURFACE_Y) * noise)
+        
+    def cos_lerp(self, v0, v1, t):
+        t_ = (1 - cos(t * pi)) / 2
+        return v0 * (1 - t_) + v1 * t_
 
     def place_tiles(self):
-        surface_tiles = np.array([self.names_to_ids[self.get_biome_tile(self.idxs_to_biomes[x // BIOME_WIDTH])] for x in range(MAP_SIZE[0])])
-        self.tile_map[np.arange(MAP_SIZE[0]), self.surface_lvls] = surface_tiles
-        self.place_ramps()
+        tile_map_noise = self.get_tile_map_noise()
+        for i, biome in enumerate(self.biome_order): 
+            start_x = i * BIOME_WIDTH
+            end_x = start_x + BIOME_WIDTH
+            for depth_range in BIOMES[biome]['tile probs']:
+                start_y, end_y = int(MAP_SIZE[1] * depth_range[0]), int(MAP_SIZE[1] * depth_range[1])
+                noise_slice, tile_map_slice = tile_map_noise[start_x:end_x, start_y:end_y], self.tile_map[start_x:end_x, start_y:end_y]
+                for tile, (noise_min, noise_max) in BIOMES[biome]['tile probs'][depth_range].items():
+                    try:
+                        tile_map_slice[(noise_slice >= noise_min) & (noise_slice < noise_max)] = self.names_to_ids[tile]
+                    except KeyError:
+                        pass # missing tile graphic
+    
+    def get_tile_map_noise(self):
+        noise_arr = np.full(MAP_SIZE, -1, dtype=np.float32)
+        for x in range(MAP_SIZE[0]):
+            params = BIOMES[list(self.biome_order)[x // BIOME_WIDTH]]['terrain noise']
+            for y in range(round(self.height_map[x]), MAP_SIZE[1]):
+                noise_arr[x, y] = (
+                    pnoise2(
+                        x / params['scale'], 
+                        y / params['scale'], 
+                        params['octaves'], 
+                        params['persistence'], 
+                        params['lacunarity'], 
+                        base=self.seed
+                ) + 1) / 2
+        return noise_arr
 
     def place_ramps(self):
         elev_diffs = np.diff(self.surface_lvls)
-        r_ramp_x = np.where(elev_diffs > 0)[0]
-        l_ramp_x = np.where(elev_diffs < 0)[0] + 1
+        r_ramp_x, l_ramp_x = np.where(elev_diffs > 0)[0], np.where(elev_diffs < 0)[0] + 1
         self.tile_map[r_ramp_x, self.surface_lvls[r_ramp_x]] = np.array([
             self.names_to_ids[f'{self.get_biome_tile(self.idxs_to_biomes[x // BIOME_WIDTH])} ramp right'] for x in r_ramp_x
         ])
@@ -182,7 +193,7 @@ class LakeGen:
         self.map = np.zeros(MAP_SIZE, dtype=bool)
         self.min_width, self.max_width = 8, (RES[0] // TILE_SIZE) // 2 
         self.min_depth, self.max_depth = 4, 16
-        self.lake_biomes = [b for b in self.world_gen.biome_order if 'lake prob' in BIOMES[b]]
+        self.lake_biomes = [b for b in self.world_gen.biome_order if 'lake prob' in list(BIOMES)[b]]
         self.gen_map()
         self.world_gen.tile_map[self.map == True] = self.world_gen.names_to_ids['water']
 

@@ -1,6 +1,5 @@
 from settings import TILE_SIZE, MAP_SIZE
 from collision_detection import CollisionDetection, CollisionMap
-
 from math import ceil
 
 class SpriteMovement:
@@ -10,16 +9,14 @@ class SpriteMovement:
         self.player = player
 
         self.collision_map = CollisionMap(world_gen)
-
         self.collision_detection = CollisionDetection(self, self.collision_map, world_gen)
-
+        
         self.velocity_update_rate = 0.1
         self.max_velocity = 5
 
     #TODO: update only the tiles in get_tiles_near that changed instead of recalculating all the surrounding tiles
     def move_sprite(self, sprite, dt):
-        if sprite.on_ground:
-            self.check_jump(sprite, dt)
+        self.check_jump(sprite, dt)
         
         sprite.direction.x = self.keyboard.dx
         if sprite.direction.x:
@@ -68,7 +65,7 @@ class SpriteMovement:
         self.collision_detection.check_tile_collision(sprite, 'y')
        
     def check_jump(self, sprite, dt):
-        if self.keyboard.pressed_keys[self.keyboard.key_bindings['jump']] and sprite.on_ground:
+        if self.keyboard.pressed_keys[self.keyboard.key_bindings['jump']]:
             sprite.direction.y = -1
             sprite.on_ground = False
             sprite.state = 'jumping'

@@ -5,7 +5,6 @@ import json
 from collections import defaultdict
 import cProfile
 import pstats
-
 from settings import RES, FPS, MAP_SIZE, TILE_SIZE, BIOME_WIDTH
 from world_gen import WorldGen
 from graphics import Graphics
@@ -24,19 +23,14 @@ class Main:
         self.clock = pg.time.Clock()
         self.screen = pg.display.set_mode(RES)
         self.save_data = self.get_save_data()
-
+     
         self.assets = Assets()
-
         self.world_gen = WorldGen(self.save_data)
-
         player_x = (BIOME_WIDTH * self.world_gen.biome_order[self.world_gen.current_biome]) + (BIOME_WIDTH // 2)
         player_xy = (player_x, int(self.world_gen.height_map[player_x]))
         self.cam = Camera(*player_xy)
-
         self.input = Input(self.cam.offset)
-
         self.sprite_manager = SpriteManager(self.assets, self.cam, self.world_gen, self.input, self.save_data)
-
         player_spr_groups = [getattr(self.sprite_manager, f'{group}_sprites') for group in ('all', 'active', 'villager', 'animated')]
         self.player = Player(
             player_xy, 
@@ -49,12 +43,9 @@ class Main:
             self.save_data
         )
         self.sprite_manager.player = self.player
-
         self.graphics = Graphics(self.screen, self.sprite_manager, self.assets, self.world_gen, self.cam, self.player, self.save_data)
-
         self.ui = UI(self.screen, self.cam, self.input, self.world_gen, self.player, self.assets, self.save_data) 
         self.sprite_manager.ui = self.ui
-
         #self.item_placement = ItemPlacement(self)
 
     def make_save(self, file):

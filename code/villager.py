@@ -20,7 +20,7 @@ class Villager(AnimatedSprite):
         self.alarm_manager = AlarmManager(self)
         
         self.animation_speed = {'walking': 8, 'mining': 4, 'jumping': 0}
-        self.move_speed = 250
+        self.move_speed = 1000
         self.direction.y = 1 # makes the movement system check if they spawned just above a tile and adjust their position if needed
         self.facing_left = True
         self.solid_tiles_near = []
@@ -42,7 +42,7 @@ class Villager(AnimatedSprite):
     
     def update_current_biome(self):
         if self.direction.x:
-            biome = self.world_gen.idxs_to_biomes[(self.rect.x // TILE_SIZE) // BIOME_WIDTH]
+            biome = list(self.world_gen.biome_order)[(self.rect.x // TILE_SIZE) // BIOME_WIDTH]
             if not self.world_gen.current_biome or self.world_gen.current_biome != biome:
                 self.world_gen.current_biome = biome
     
