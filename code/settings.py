@@ -2,7 +2,6 @@ RES = (1280, 720)
 FPS = 60
 
 TILE_SIZE = 16
-MAP_SIZE = (1280, 256)
 BIOMES = { 
     'forest': {
         'terrain noise': {'scale': 100, 'octaves': 3, 'persistence': 1.2, 'lacunarity': 2.0},
@@ -85,8 +84,10 @@ BIOMES = {
 
     'underworld': {},
 }
-BIOME_WIDTH = MAP_SIZE[0] // (len(BIOMES) - 2) # -2 to ignore the underworld + either the corruption/crimson
-NOISE_LERP_RANGE = BIOME_WIDTH // 10
+BIOME_WIDTH = 512
+MAP_SIZE = ((len(BIOMES) - 2) * BIOME_WIDTH, 256) # -2 to ignore the underworld + either the corruption/crimson
+
+NOISE_LERP_RANGE = BIOME_WIDTH // 5
 MIN_SURFACE_Y, MAX_SURFACE_Y = MAP_SIZE[1] // 4, MAP_SIZE[1] // 2
 TILES = {
     'dirt': {'hardness': 100, 'rgb': (93, 64, 55)},
