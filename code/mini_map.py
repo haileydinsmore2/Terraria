@@ -1,7 +1,6 @@
 import pygame as pg
 import numpy as np
 from dataclasses import dataclass
-
 from random import randint, choice
 from settings import MAP_SIZE, TILES, TILE_SIZE
 
@@ -54,7 +53,6 @@ class MiniMap:
             ] = True
             start_chunk_x = max(0, min(px - (self.num_tiles // 2), MAP_SIZE[0] - self.num_tiles_per_chunk)) // self.num_tiles_per_chunk
             start_chunk_y = max(0, min(py - (self.num_tiles // 2), MAP_SIZE[1] - self.num_tiles_per_chunk)) // self.num_tiles_per_chunk
-
             for x in range(self.num_chunks):
                 for y in range(self.num_chunks):
                     chunk_x, chunk_y = start_chunk_x + x, start_chunk_y + y
@@ -70,16 +68,17 @@ class MiniMap:
                         if not np.array_equal(old_seen_tiles, new_seen_tiles):
                             self.chunk_surf_cache[chunk_x, chunk_y] = self.update_chunk_surf((chunk_x, chunk_y), tile_x, tile_y, old_seen_tiles, new_seen_tiles)
                             self.chunk_tiles_seen[chunk_x, chunk_y] = new_seen_tiles
-                    
-                    self.surf.blit(self.chunk_surf_cache[chunk_x, chunk_y], pg.Vector2(x * self.chunk_px_size, y * self.chunk_px_size) + pg.Vector2(self.outline_offset))
-        
+                    self.surf.blit(
+                        self.chunk_surf_cache[chunk_x, chunk_y], 
+                        pg.Vector2(x * self.chunk_px_size, y * self.chunk_px_size) + pg.Vector2(self.outline_offset)
+                    )
         self.screen.blit(self.surf, self.rect)
         
     def get_chunk_surf(self, tile_x, tile_y):
         chunk_surf, tile_surf = self.chunk_surf.copy(), self.tile_surf.copy()
         for x in range(self.num_tiles_per_chunk): # keep y first otherwise tree branches to the right get blitted over by the following x index
             for y in range(self.num_tiles_per_chunk):
-                tile_xy = tile_x + x, tile_y + y
+                tile_xy = min(tile_x + x, MAP_SIZE[0] - 1), min(tile_y + y, MAP_SIZE[1] - 1)
                 if self.tiles_seen[tile_xy]:
                     tile_name = self.proc_gen.ids_to_names[self.proc_gen.tile_map[tile_xy]]
                     if color := self.get_tile_color(tile_name, tile_xy):

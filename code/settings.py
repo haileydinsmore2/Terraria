@@ -58,34 +58,10 @@ BIOMES = {
             (0.6, 0.8): {'dirt': (0.0, 0.45), 'clay': (0.45, 0.7), 'stone': (0.7, 0.9), 'coal': (0.9, 1.0)},
             (0.8, 1.0): {'dirt': (0.0, 0.55), 'clay': (0.55, 0.8), 'stone': (0.8, 0.9), 'sand': (0.9, 1.0)},
         },
-    },
-
-    'corruption': {
-        'terrain noise': {'scale': 155, 'octaves': 3, 'persistence': 1.6, 'lacunarity': 1.6},
-        'tile probs': {
-            (0.0, 0.2): {'stone': (0.0, 0.3), 'copper': (0.3, 0.5), 'gold': (0.5, 0.68), 'emerald': (0.68, 0.82), 'amethyst': (0.82, 0.92), 'ruby': (0.92, 1.0)},
-            (0.2, 0.4): {'stone': (0.0, 0.4), 'coal': (0.4, 0.6), 'copper': (0.6, 0.8), 'emerald': (0.8, 0.94), 'amethyst': (0.94, 1.0)},
-            (0.4, 0.6): {'stone': (0.0, 0.4), 'coal': (0.4, 0.6), 'clay': (0.6, 0.75), 'copper': (0.75, 0.92), 'gold': (0.92, 1.0)},
-            (0.6, 0.8): {'dirt': (0.0, 0.45), 'clay': (0.45, 0.7), 'stone': (0.7, 0.9), 'coal': (0.9, 1.0)},
-            (0.8, 1.0): {'dirt': (0.0, 0.55), 'clay': (0.55, 0.8), 'stone': (0.8, 0.9), 'sand': (0.9, 1.0)},
-        },
-    },
-
-    'crimson': {
-        'terrain noise': {'scale': 155, 'octaves': 3, 'persistence': 1.6, 'lacunarity': 1.6},
-        'tile probs': {
-            (0.0, 0.2): {'stone': (0.0, 0.3), 'copper': (0.3, 0.5), 'gold': (0.5, 0.68), 'emerald': (0.68, 0.82), 'amethyst': (0.82, 0.92), 'ruby': (0.92, 1.0)},
-            (0.2, 0.4): {'stone': (0.0, 0.4), 'coal': (0.4, 0.6), 'copper': (0.6, 0.8), 'emerald': (0.8, 0.94), 'amethyst': (0.94, 1.0)},
-            (0.4, 0.6): {'stone': (0.0, 0.4), 'coal': (0.4, 0.6), 'clay': (0.6, 0.75), 'copper': (0.75, 0.92), 'gold': (0.92, 1.0)},
-            (0.6, 0.8): {'dirt': (0.0, 0.45), 'clay': (0.45, 0.7), 'stone': (0.7, 0.9), 'coal': (0.9, 1.0)},
-            (0.8, 1.0): {'dirt': (0.0, 0.55), 'clay': (0.55, 0.8), 'stone': (0.8, 0.9), 'sand': (0.9, 1.0)},
-        },
-    },
-
-    'underworld': {},
+    }
 }
 BIOME_WIDTH = 512
-MAP_SIZE = ((len(BIOMES) - 2) * BIOME_WIDTH, 256) # -2 to ignore the underworld + either the corruption/crimson
+MAP_SIZE = (len(BIOMES) * BIOME_WIDTH, 256)
 
 NOISE_LERP_RANGE = BIOME_WIDTH // 5
 MIN_SURFACE_Y, MAX_SURFACE_Y = MAP_SIZE[1] // 4, MAP_SIZE[1] // 2
@@ -104,7 +80,7 @@ TILES = {
     'obsidian': {'hardness': 1000, 'rgb': (32, 23, 43)},
 }
 TILE_REACH_RADIUS = 5
-RAMPS = tuple(f'{material} ramp {dir}' for material in ('dirt', 'sand', 'stone', 'ice') for dir in ('right', 'left'))
+RAMPS = {f'{tile} ramp {dir}' for tile in ('dirt', 'sand', 'stone', 'ice') for dir in ('right', 'left')}
 LIQUIDS = {'water', 'lava', 'honey'}
 GRAVITY = 150
 Z_LAYERS = {'clouds': 0, 'bg': 1, 'main': 2, 'player': 3}

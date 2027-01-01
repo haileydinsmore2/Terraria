@@ -14,22 +14,20 @@ class WorldGen:
         self.ramp_ids = {self.names_to_ids[k] for k in self.names_to_ids if 'ramp' in k}
         self.liquid_ids = {self.names_to_ids[k] for k in LIQUIDS}
 
-        self.cursed_biome = choice(('corruption', 'crimson'))
-        self.biome_order = {'desert': 0, 'jungle': 1, 'forest': 2, 'snow': 3, self.cursed_biome: 4}
+        self.biome_order = {'desert': 0, 'jungle': 1, 'forest': 2, 'snow': 3}
         self.current_biome = 'forest'
         self.biome_list = list(self.biome_order)
 
         self.tile_map = np.zeros(MAP_SIZE, dtype=np.uint8) 
-        self.seed = 228 # TODO: add the option to enter a custom seed
+        self.seed = 1 # TODO: add the option to enter a custom seed
         self.height_map = self.get_height_map()
 
         #self.cave_gen = CaveGen(self)
-        self.place_tiles()
-
+        #self.tree_gen = TreeGen(self)
+        self.place_tiles() 
+        self.place_ramps() 
         #self.lake_gen = LakeGen(self)
-
-        self.tree_gen = TreeGen(self)
-
+        
     def get_height_map(self):
         height_map = np.empty(MAP_SIZE[0], dtype=np.float32)
         y_range = MAX_SURFACE_Y - MIN_SURFACE_Y
@@ -41,21 +39,21 @@ class WorldGen:
         return np.rint(height_map)
 
     def get_height_noise(self, biome_idx, world_x):
-        biome_noise = self.get_noise(biome_idx, world_x)
         biome_x = world_x % BIOME_WIDTH
-        biome_lerp_range = NOISE_LERP_RANGE // 2 
-        if (biome_idx > 0 and biome_x <= biome_lerp_range) or (biome_idx < len(self.biome_list) - 1 and BIOME_WIDTH - biome_x <= biome_lerp_range):
-            if biome_x <= biome_lerp_range:
-                n1 = self.get_noise(biome_idx - 1, world_x)
-                n2 = self.get_noise(biome_idx, world_x)
-                lerp_t = 0.5 + (biome_x / NOISE_LERP_RANGE)
-            else:
-                n1 = self.get_noise(biome_idx, world_x)
-                n2 = self.get_noise(biome_idx + 1, world_x)
-                lerp_t = 0.5 - ((BIOME_WIDTH - biome_x) / NOISE_LERP_RANGE)
-            return self.cos_lerp(n1, n2, lerp_t)
+        if biome_idx > 0 and biome_x <= NOISE_LERP_RANGE // 2: 
+            return self.cos_lerp(
+                self.get_noise(biome_idx - 1, world_x), 
+                self.get_noise(biome_idx, world_x), 
+                0.5 + (biome_x / NOISE_LERP_RANGE)
+            )
+        elif biome_idx < len(self.biome_list) - 1 and BIOME_WIDTH - biome_x <= (NOISE_LERP_RANGE // 2):
+            return self.cos_lerp(
+                self.get_noise(biome_idx, world_x), 
+                self.get_noise(biome_idx + 1, world_x), 
+                0.5 - ((BIOME_WIDTH - biome_x) / NOISE_LERP_RANGE)
+            )
         else:
-            return biome_noise
+            return self.get_noise(biome_idx, world_x)
 
     def get_noise(self, biome_idx, x, y=None):
         params = BIOMES[self.biome_list[biome_idx]]['terrain noise']
@@ -96,35 +94,30 @@ class WorldGen:
                     try:
                         tile_map_slice[(noise_slice >= noise_min) & (noise_slice < noise_max)] = self.names_to_ids[tile]
                     except KeyError:
-                        pass # missing tile graphic
+                        tile_map_slice[(noise_slice >= noise_min) & (noise_slice < noise_max)] = self.names_to_ids['stone'] # missing tile graphic
     
     def get_tile_map_noise(self):
         noise_arr = np.full(MAP_SIZE, -1, dtype=np.float32)
         for x in range(MAP_SIZE[0]):
-            params = BIOMES[self.biome_list[x // BIOME_WIDTH]]['terrain noise']
+            biome_idx = x // BIOME_WIDTH
             for y in range(int(self.height_map[x]), MAP_SIZE[1]):
-                noise_arr[x, y] = (
-                    pnoise2(
-                        x / params['scale'], 
-                        y / params['scale'], 
-                        params['octaves'], 
-                        params['persistence'], 
-                        params['lacunarity'], 
-                        base=self.seed
-                    ) + 1
-                ) / 2
+                noise_arr[x, y] = self.get_noise(biome_idx, x, y)
         return noise_arr
 
     def place_ramps(self):
-        elev_diffs = np.diff(self.surface_lvls)
-        r_ramp_x = np.where(elev_diffs > 0)[0]
-        l_ramp_x = np.where(elev_diffs < 0)[0] + 1
-        self.tile_map[r_ramp_x, self.surface_lvls[r_ramp_x]] = np.array([
-            self.names_to_ids[f'{self.get_biome_tile(self.idxs_to_biomes[x // BIOME_WIDTH])} ramp right'] for x in r_ramp_x
-        ])
-        self.tile_map[l_ramp_x, self.surface_lvls[l_ramp_x]] = np.array([
-            self.names_to_ids[f'{self.get_biome_tile(self.idxs_to_biomes[x // BIOME_WIDTH])} ramp left'] for x in l_ramp_x
-        ])
+        elev_difs = np.diff(self.height_map).astype(int)
+        right_ramp_xs = np.where(elev_difs > 0)[0]
+        left_ramp_xs = np.where(elev_difs < 0)[0] + 1
+        self.tile_map[right_ramp_xs, self.height_map[right_ramp_xs].astype(int)] = [self.get_ramp_id(x, 'right') for x in right_ramp_xs]
+        self.tile_map[left_ramp_xs, self.height_map[left_ramp_xs].astype(int)] = [self.get_ramp_id(x, 'left') for x in left_ramp_xs]
+
+    def get_ramp_id(self, x, dir):
+        border_x = x + (1 if dir == 'left' else -1)
+        border_block = self.ids_to_names[self.tile_map[border_x, int(self.height_map[border_x])]]
+        try:
+            return self.names_to_ids[f'{border_block} ramp {dir}']
+        except KeyError: # missing image
+            return self.names_to_ids[f'dirt ramp {dir}']
 
     def valid_spawn_point(self, x, y):
         return all(self.tile_map[min(x + dx, MAP_SIZE[0] - 1), y] not in {self.names_to_ids['air'], self.names_to_ids['water']} for dx in (-1, 0, 1)) and \
@@ -146,10 +139,6 @@ class WorldGen:
                 return (spawn_point[0] * TILE_SIZE, spawn_point[1] * TILE_SIZE)
             else:
                 return (center_x * TILE_SIZE, y * TILE_SIZE)
-
-    def get_tile_material(self, tile_id):
-        name = self.terrain.ids_to_names[tile_id]
-        return name.split(' ')[0] if tile_id in self.ramp_ids else name
 
     def make_save(self):
         return {

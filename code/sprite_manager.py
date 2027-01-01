@@ -6,7 +6,7 @@ from settings import TILE_SIZE, TOOLS, Z_LAYERS, RES
 from player import Player
 from mining import Mining
 from crafting import Crafting
-from nature_sprites import Tree, Cloud
+from nature_sprites import Cloud
 from sprite_movement import SpriteMovement
 
 class SpriteManager:
@@ -32,21 +32,6 @@ class SpriteManager:
         self.mining = Mining(input, world_gen, self)
         
         self.crafting = Crafting()
-    
-    def init_trees(self):
-        imgs = list(self.assets.load_folder(join('..', 'graphics', 'terrain', 'trees', self.world_gen.current_biome)).values())
-        wood_img = self.assets.get_img('../graphics/materials/wood.png') #TODO: add different wood graphics depending on the biome
-        for tile_xy in self.save_data['tree map'][self.world_gen.current_biome] if self.save_data else self.world_gen.tree_gen.map[self.world_gen.current_biome]:
-            Tree(
-                pg.Vector2(tile_xy) * TILE_SIZE,
-                choice(imgs), 
-                (self.all_sprites, self.nature_sprites, self.tree_sprites), 
-                Z_LAYERS['bg'], 
-                tile_xy,
-                wood_img, 
-                (self.all_sprites, self.active_sprites, self.nature_sprites, self.item_sprites), 
-                self.save_data
-            )
 
     def init_placed_items(self):
         for item, tiles_covered in self.item_placement.items(): 

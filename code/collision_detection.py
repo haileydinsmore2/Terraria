@@ -1,5 +1,4 @@
 import pygame as pg
-
 from settings import TILE_SIZE, MAP_SIZE, LIQUIDS
 
 class CollisionDetection:
@@ -16,19 +15,17 @@ class CollisionDetection:
                 sprite.on_ground = False
             return
 
-        for tile in sprite.solid_tiles_near:
-            if sprite.rect.colliderect(tile):
-                tile_id = self.world_gen.tile_map[tile.x // TILE_SIZE, tile.y // TILE_SIZE]
-                if tile_id in self.world_gen.ramp_ids:
-                    self.ramp_collision(sprite, tile, axis, self.world_gen.ids_to_names[tile_id].split(' ')[-1])
-                    continue
-                
-                if axis == 'x':
-                    self.tile_collision_x(sprite, tile)
-                else:
-                    self.tile_collision_y(sprite, tile)
-                    if sprite.underwater or tile_id in self.world_gen.liquid_ids:
-                        self.check_sprite_underwater(sprite)
+        for tile in [t for t in sprite.solid_tiles_near if sprite.rect.colliderect(t)]:
+            tile_id = self.world_gen.tile_map[tile.x // TILE_SIZE, tile.y // TILE_SIZE]
+            if tile_id in self.world_gen.ramp_ids:
+                self.ramp_collision(sprite, tile, axis, self.world_gen.ids_to_names[tile_id].split(' ')[-1])
+                continue
+            if axis == 'x':
+                self.tile_collision_x(sprite, tile)
+            else:
+                self.tile_collision_y(sprite, tile)
+                if sprite.underwater or tile_id in self.world_gen.liquid_ids:
+                    self.check_sprite_underwater(sprite)
             
     def tile_collision_x(self, sprite, tile):
         if self.sprite_movement.step_over_tile(sprite, tile.x // TILE_SIZE, tile.y // TILE_SIZE):
@@ -55,23 +52,44 @@ class CollisionDetection:
             sprite.on_ground = True
             sprite.direction.y = 0
             sprite.state = 'idle'
-            
+
         sprite.velocity = 1
-    
-    @staticmethod
-    def ramp_collision(sprite, tile, axis, ramp_direction):
+
+    def ramp_collision(self, sprite, tile, axis, ramp_dir):
         if axis == 'x':
-            sprite.rect.bottom = max(tile.top - ((sprite.rect.centerx - tile.left) if ramp_direction == 'left' else (tile.right - sprite.rect.centerx)), tile.top)
-        else:
+            if ramp_dir == 'left':
+                if sprite.direction.x > 0:
+                    rel_x = max(0, min(sprite.rect.right - tile.left, TILE_SIZE)) 
+                    sprite.rect.bottom = tile.top + (TILE_SIZE - rel_x)
+                else:
+                   sprite.rect.left = tile.right
+                   sprite.direction.x = 0
+            else:
+                if sprite.direction.x < 0:
+                    rel_x = max(0, min(sprite.rect.left - tile.left, TILE_SIZE))
+                    sprite.rect.bottom = tile.top + rel_x
+                else:
+                    sprite.rect.right = tile.left
+                    sprite.direction.x = 0
+        else: 
             if sprite.direction.y < 0:
                 sprite.rect.top = tile.bottom
                 sprite.direction.y = 1
             else:
-                sprite.rect.bottom = max(tile.top - ((sprite.rect.centerx - tile.left) if ramp_direction == 'left' else (tile.right - sprite.rect.centerx)), tile.top)
+                if ramp_dir == 'left':
+                    rel_x = max(0, min(sprite.rect.right - tile.left, TILE_SIZE)) 
+                    sprite.rect.bottom = tile.top + (TILE_SIZE - rel_x)
+                else:
+                    rel_x = max(0, min(sprite.rect.left - tile.left, TILE_SIZE))
+                    sprite.rect.bottom = tile.top + rel_x
+                    
                 if not sprite.on_ground:
                     sprite.on_ground = True
                     sprite.direction.y = 0
                     sprite.state = 'walking' if sprite.direction.x else 'idle'
+    
+    def get_y_at_ramp_x(self):
+        pass
 
     def check_sprite_underwater(self, sprite):
         sprite_tile_w, sprite_tile_h = pg.Vector2(sprite.rect.size) // TILE_SIZE

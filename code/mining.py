@@ -1,5 +1,4 @@
 import pygame as pg
-
 from settings import TILES, TILE_SIZE, TILE_REACH_RADIUS, FPS
 
 class Mining:
@@ -11,7 +10,7 @@ class Mining:
         self.map = {}
         self.invalid_ids = {proc_gen.names_to_ids[k] for k in ('air', 'water', 'tree base')}
 
-    def run(self, spr, dt):
+    def mine(self, spr, dt):
         if spr.item_holding and 'pickaxe' in spr.item_holding:
             if self.valid_tile(spr):
                 spr.state = 'mining'
@@ -43,7 +42,7 @@ class Mining:
     
     def update(self, dt):
         if self.input.keyboard.held_keys[self.input.keyboard.key_bindings['mine']]:
-            self.run(self.spr_mgr.player, dt)
+            self.mine(self.spr_mgr.player, dt)
         else:
             if self.spr_mgr.player.state == 'mining':
                 self.end_action(self.spr_mgr.player)

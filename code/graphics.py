@@ -181,8 +181,6 @@ class TerrainGraphics:
             #self.biome_transition.active = True
             if not self.player.biomes_visited[self.current_biome]:
                 self.player.biomes_visited[self.current_biome] = True
-                if 'tree probs' in BIOMES[self.current_biome]:
-                    self.sprite_manager.init_trees()
 
     def update(self):
         self.get_biome_status()
